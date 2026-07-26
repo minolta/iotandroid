@@ -12,6 +12,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Url
 
 interface DeviceApiService {
     @POST("rest/iot/auth/login")
@@ -38,6 +39,14 @@ interface DeviceApiService {
         @Query("port") port: String,
         @Query("value") value: Int,
         @Query("delay") delay: Long? = null
+    ): Map<String, Any>
+
+    @GET
+    suspend fun deviceDirectIo(
+        @Url url: String,
+        @Query("value") value: Int,
+        @Query("delay") delay: Long? = null,
+        @Query("port") port: String
     ): Map<String, Any>
 
     @GET("rest/iot/job/list")

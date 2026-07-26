@@ -119,7 +119,7 @@ fun EditJobScreen(
 
         // Pumps Section
         SectionHeader("Pumps", onAdd = {
-            pumps = pumps + JobPump(port = "d5", runtime = 60, enable = true)
+            pumps = pumps + JobPump(port = "d5", logic = "High", runtime = 60, enable = true)
         })
         pumps.forEach { pump ->
             JobPumpItem(
@@ -245,8 +245,10 @@ fun JobPumpItem(pump: JobPump, devices: List<Device>, onUpdate: (JobPump) -> Uni
             Row {
                 OutlinedTextField(value = pump.port ?: "", onValueChange = { onUpdate(pump.copy(port = it)) }, label = { Text("Port") }, modifier = Modifier.weight(1f))
                 Spacer(modifier = Modifier.width(8.dp))
-                OutlinedTextField(value = pump.runtime?.toString() ?: "", onValueChange = { onUpdate(pump.copy(runtime = it.toLongOrNull())) }, label = { Text("Runtime") }, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = pump.logic ?: "High", onValueChange = { onUpdate(pump.copy(logic = it)) }, label = { Text("Logic") }, modifier = Modifier.weight(1f))
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(value = pump.runtime?.toString() ?: "", onValueChange = { onUpdate(pump.copy(runtime = it.toLongOrNull())) }, label = { Text("Runtime (s)") }, modifier = Modifier.fillMaxWidth())
         }
     }
 }

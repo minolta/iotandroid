@@ -258,9 +258,15 @@ class DeviceInfoViewModel(private val settingsManager: SettingsManager) : ViewMo
                 commands.forEachIndexed { index, cmd ->
                     val device = _devices.value.find { it.id == cmd.deviceId }
                     val name = device?.name ?: device?.ip ?: "#${cmd.deviceId}"
+                    val ip = device?.ip
                     _message.value = "Sending to $name: ${cmd.port}=${cmd.value} (${index + 1}/${commands.size})..."
                     
-                    RetrofitClient.getService(context).directIo(cmd.deviceId, cmd.port, cmd.value, cmd.delayMs)
+                    if (!ip.isNullOrBlank()) {
+                        val url = if (ip.startsWith("http")) "$ip/run" else "http://$ip/run"
+                        RetrofitClient.getService(context).deviceDirectIo(url, cmd.value, cmd.delayMs, cmd.port)
+                    } else {
+                        RetrofitClient.getService(context).directIo(cmd.deviceId, cmd.port, cmd.value, cmd.delayMs)
+                    }
                     
                     if (index < commands.size - 1 && cmd.delayMs > 0) {
                         delay(cmd.delayMs)

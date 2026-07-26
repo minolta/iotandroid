@@ -37,6 +37,7 @@ data class JobPump(
     val device: Device? = null,
     val device_id: Long? = null,
     val port: String? = null,
+    val logic: String? = null,
     val value: Int? = 1,
     val runtime: Long? = null,
     val enable: Boolean? = true,
