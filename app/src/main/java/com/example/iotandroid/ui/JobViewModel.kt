@@ -6,14 +6,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.iotandroid.data.Job
+import com.example.iotandroid.data.JobType
 import com.example.iotandroid.data.SearchOption
+import com.example.iotandroid.data.SettingsManager
 import com.example.iotandroid.network.RetrofitClient
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
-class JobViewModel : ViewModel() {
+class JobViewModel(private val settingsManager: SettingsManager) : ViewModel() {
     private val _jobs = mutableStateOf<List<Job>>(emptyList())
     val jobs: State<List<Job>> = _jobs
+
+    private val _jobTypes = mutableStateOf<List<JobType>>(emptyList())
+    val jobTypes: State<List<JobType>> = _jobTypes
+
+    private suspend fun getUrl() = settingsManager.serverUrl.first()
 
     private val _isLoading = mutableStateOf(false)
     val isLoading: State<Boolean> = _isLoading
@@ -55,7 +63,7 @@ class JobViewModel : ViewModel() {
             _error.value = null
             _isUnauthorized.value = false
             try {
-                _jobs.value = RetrofitClient.getService(context).getJobs()
+                _jobs.value = RetrofitClient.getService(context, getUrl()).getJobs()
             } catch (e: HttpException) {
                 if (e.code() == 401) {
                     _isUnauthorized.value = true
@@ -69,13 +77,21 @@ class JobViewModel : ViewModel() {
         }
     }
 
+    fun fetchJobTypes(context: Context) {
+        viewModelScope.launch {
+            try {
+                _jobTypes.value = RetrofitClient.getService(context, getUrl()).getJobTypes()
+            } catch (_: Exception) {}
+        }
+    }
+
     fun searchJobs(context: Context, query: String) {
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
             _isUnauthorized.value = false
             try {
-                _jobs.value = RetrofitClient.getService(context).searchJobs(SearchOption(search = query))
+                _jobs.value = RetrofitClient.getService(context, getUrl()).searchJobs(SearchOption(search = query))
             } catch (e: HttpException) {
                 if (e.code() == 401) {
                     _isUnauthorized.value = true
@@ -94,7 +110,7 @@ class JobViewModel : ViewModel() {
             _isLoading.value = true
             _error.value = null
             try {
-                RetrofitClient.getService(context).editJob(job)
+                RetrofitClient.getService(context, getUrl()).editJob(job)
                 fetchJobs(context)
                 onComplete()
             } catch (e: HttpException) {
@@ -115,7 +131,7 @@ class JobViewModel : ViewModel() {
             _isLoading.value = true
             _message.value = null
             try {
-                val response = RetrofitClient.getService(context).directRun(jobId)
+                val response = RetrofitClient.getService(context, getUrl()).directRun(jobId)
                 _message.value = response["message"] as? String ?: "Job started"
             } catch (e: HttpException) {
                 if (e.code() == 401) {
@@ -124,6 +140,30 @@ class JobViewModel : ViewModel() {
                 _message.value = "Failed: ${e.message}"
             } catch (e: Exception) {
                 _message.value = "Error: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun findAndEditJob(context: Context, jobId: Long, onFound: () -> Unit) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                // Refresh list if empty
+                if (_jobs.value.isEmpty()) {
+                    _jobs.value = RetrofitClient.getService(context, getUrl()).getJobs()
+                }
+                
+                val job = _jobs.value.find { it.id == jobId }
+                if (job != null) {
+                    _editingJob.value = job
+                    onFound()
+                } else {
+                    _error.value = "Job #$jobId not found"
+                }
+            } catch (e: Exception) {
+                _error.value = "Error fetching job: ${e.message}"
             } finally {
                 _isLoading.value = false
             }

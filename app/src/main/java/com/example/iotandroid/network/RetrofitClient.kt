@@ -8,11 +8,13 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.88.5:888/"
+    private var currentBaseUrl: String? = null
     private var apiService: DeviceApiService? = null
 
-    fun getService(context: Context): DeviceApiService {
-        if (apiService == null) {
+    fun getService(context: Context, baseUrl: String = "http://192.168.88.5:888/"): DeviceApiService {
+        // If baseUrl changed, we must recreate the service
+        if (apiService == null || currentBaseUrl != baseUrl) {
+            currentBaseUrl = baseUrl
             val tokenManager = TokenManager(context)
             val logging = HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BODY
@@ -24,7 +26,7 @@ object RetrofitClient {
                 .build()
 
             val retrofit = Retrofit.Builder()
-                .baseUrl(BASE_URL)
+                .baseUrl(baseUrl)
                 .client(client)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()

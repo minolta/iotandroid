@@ -2,6 +2,7 @@ package com.example.iotandroid.network
 
 import com.example.iotandroid.data.Device
 import com.example.iotandroid.data.Job
+import com.example.iotandroid.data.JobType
 import com.example.iotandroid.data.KillTaskResponse
 import com.example.iotandroid.data.LoginRequest
 import com.example.iotandroid.data.RunningTasksResponse
@@ -51,6 +52,9 @@ interface DeviceApiService {
 
     @GET("rest/iot/job/list")
     suspend fun getJobs(): List<Job>
+
+    @GET("rest/iot/job/jobtype/list")
+    suspend fun getJobTypes(): List<JobType>
 
     @POST("rest/iot/job/sn")
     suspend fun searchJobs(@Body option: SearchOption): List<Job>

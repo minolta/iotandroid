@@ -59,6 +59,8 @@ class DeviceInfoViewModel(private val settingsManager: SettingsManager) : ViewMo
     private val _message = mutableStateOf<String?>(null)
     val message: State<String?> = _message
 
+    private suspend fun getUrl() = settingsManager.serverUrl.first()
+
     private var pollingJob: Job? = null
 
     init {
@@ -194,7 +196,7 @@ class DeviceInfoViewModel(private val settingsManager: SettingsManager) : ViewMo
                 _isLoading.value = true
                 _error.value = null
                 try {
-                    val list = RetrofitClient.getService(context).getDevices()
+                    val list = RetrofitClient.getService(context, getUrl()).getDevices()
                     _devices.value = list
                 } catch (e: HttpException) {
                     if (e.code() == 401) _isUnauthorized.value = true
@@ -225,7 +227,7 @@ class DeviceInfoViewModel(private val settingsManager: SettingsManager) : ViewMo
     private suspend fun fetchLive(context: Context, deviceId: Long) {
         _liveStates[deviceId] = _liveStates[deviceId]?.copy(isLoading = true) ?: DeviceLiveState(isLoading = true)
         try {
-            val data = RetrofitClient.getService(context).getLiveJson(deviceId)
+            val data = RetrofitClient.getService(context, getUrl()).getLiveJson(deviceId)
             _liveStates[deviceId] = DeviceLiveState(data = data, error = null, isLoading = false)
         } catch (e: HttpException) {
             if (e.code() == 401) _isUnauthorized.value = true
@@ -240,7 +242,7 @@ class DeviceInfoViewModel(private val settingsManager: SettingsManager) : ViewMo
             val current = _liveStates[deviceId] ?: DeviceLiveState()
             _liveStates[deviceId] = current.copy(isRestarting = true)
             try {
-                val res = RetrofitClient.getService(context).restartDevice(deviceId)
+                val res = RetrofitClient.getService(context, getUrl()).restartDevice(deviceId)
                 _message.value = res["message"] ?: "Restart sent"
             } catch (e: Exception) {
                 _message.value = "Restart failed: ${e.message}"
@@ -263,9 +265,9 @@ class DeviceInfoViewModel(private val settingsManager: SettingsManager) : ViewMo
                     
                     if (!ip.isNullOrBlank()) {
                         val url = if (ip.startsWith("http")) "$ip/run" else "http://$ip/run"
-                        RetrofitClient.getService(context).deviceDirectIo(url, cmd.value, cmd.delayMs, cmd.port)
+                        RetrofitClient.getService(context, getUrl()).deviceDirectIo(url, cmd.value, cmd.delayMs, cmd.port)
                     } else {
-                        RetrofitClient.getService(context).directIo(cmd.deviceId, cmd.port, cmd.value, cmd.delayMs)
+                        RetrofitClient.getService(context, getUrl()).directIo(cmd.deviceId, cmd.port, cmd.value, cmd.delayMs)
                     }
                     
                     if (index < commands.size - 1 && cmd.delayMs > 0) {

@@ -16,7 +16,11 @@ import androidx.compose.ui.unit.dp
 import com.example.iotandroid.data.RunningTask
 
 @Composable
-fun RunningTasksScreen(viewModel: TaskViewModel, modifier: Modifier = Modifier) {
+fun RunningTasksScreen(
+    viewModel: TaskViewModel,
+    onTaskClick: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val response = viewModel.response.value
     val error = viewModel.error.value
@@ -46,7 +50,11 @@ fun RunningTasksScreen(viewModel: TaskViewModel, modifier: Modifier = Modifier) 
 
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             items(response?.tasks ?: emptyList(), key = { it.jobId }) { task ->
-                TaskItem(task, onKill = { viewModel.killTask(context, task.jobId) })
+                TaskItem(
+                    task = task,
+                    onKill = { viewModel.killTask(context, task.jobId) },
+                    onClick = { onTaskClick(task.jobId) }
+                )
             }
         }
     }
@@ -86,10 +94,11 @@ fun MemoryUsageBar(used: Long, max: Long) {
 }
 
 @Composable
-fun TaskItem(task: RunningTask, onKill: () -> Unit) {
+fun TaskItem(task: RunningTask, onKill: () -> Unit, onClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        onClick = onClick
     ) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {

@@ -7,10 +7,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.iotandroid.data.LoginRequest
 import com.example.iotandroid.data.TokenManager
+import com.example.iotandroid.data.SettingsManager
 import com.example.iotandroid.network.RetrofitClient
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-class LoginViewModel(private val tokenManager: TokenManager) : ViewModel() {
+class LoginViewModel(
+    private val tokenManager: TokenManager,
+    private val settingsManager: SettingsManager
+) : ViewModel() {
     private val _isLoading = mutableStateOf(false)
     val isLoading: State<Boolean> = _isLoading
 
@@ -25,7 +30,8 @@ class LoginViewModel(private val tokenManager: TokenManager) : ViewModel() {
             _isLoading.value = true
             _error.value = null
             try {
-                val response = RetrofitClient.getService(context).login(LoginRequest(username, password))
+                val url = settingsManager.serverUrl.first()
+                val response = RetrofitClient.getService(context, url).login(LoginRequest(username, password))
                 tokenManager.saveToken(response.access_token)
                 _isLoggedIn.value = true
             } catch (e: Exception) {

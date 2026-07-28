@@ -7,13 +7,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.iotandroid.data.Device
 import com.example.iotandroid.data.SearchOption
+import com.example.iotandroid.data.SettingsManager
 import com.example.iotandroid.network.RetrofitClient
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
-class DeviceViewModel : ViewModel() {
+class DeviceViewModel(private val settingsManager: SettingsManager) : ViewModel() {
     private val _devices = mutableStateOf<List<Device>>(emptyList())
     val devices: State<List<Device>> = _devices
+
+    private suspend fun getUrl() = settingsManager.serverUrl.first()
 
     private val _isLoading = mutableStateOf(false)
     val isLoading: State<Boolean> = _isLoading
@@ -48,7 +52,7 @@ class DeviceViewModel : ViewModel() {
             _error.value = null
             _isUnauthorized.value = false
             try {
-                _devices.value = RetrofitClient.getService(context).getDevices()
+                _devices.value = RetrofitClient.getService(context, getUrl()).getDevices()
             } catch (e: HttpException) {
                 if (e.code() == 401) {
                     _isUnauthorized.value = true
@@ -68,7 +72,7 @@ class DeviceViewModel : ViewModel() {
             _error.value = null
             _isUnauthorized.value = false
             try {
-                _devices.value = RetrofitClient.getService(context).searchDevices(SearchOption(search = query))
+                _devices.value = RetrofitClient.getService(context, getUrl()).searchDevices(SearchOption(search = query))
             } catch (e: HttpException) {
                 if (e.code() == 401) {
                     _isUnauthorized.value = true
@@ -87,7 +91,7 @@ class DeviceViewModel : ViewModel() {
             _isLoading.value = true
             _error.value = null
             try {
-                RetrofitClient.getService(context).editDevice(device)
+                RetrofitClient.getService(context, getUrl()).editDevice(device)
                 fetchDevices(context)
                 onComplete()
             } catch (e: HttpException) {

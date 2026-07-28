@@ -14,6 +14,8 @@ data class Job(
     val waittime: Long? = null,
     val stimes: String? = null,
     val etimes: String? = null,
+    val shumid: String? = null,
+    val ehumid: String? = null,
     val ports: List<JobPort>? = null,
     val pumps: List<JobPump>? = null,
     val sensors: List<JobSensor>? = null,

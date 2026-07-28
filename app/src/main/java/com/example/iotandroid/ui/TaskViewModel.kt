@@ -6,15 +6,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.iotandroid.data.RunningTasksResponse
+import com.example.iotandroid.data.SettingsManager
 import com.example.iotandroid.network.RetrofitClient
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
-class TaskViewModel : ViewModel() {
+class TaskViewModel(private val settingsManager: SettingsManager) : ViewModel() {
     private val _response = mutableStateOf<RunningTasksResponse?>(null)
     val response: State<RunningTasksResponse?> = _response
+
+    private suspend fun getUrl() = settingsManager.serverUrl.first()
 
     private val _isLoading = mutableStateOf(false)
     val isLoading: State<Boolean> = _isLoading
@@ -45,7 +49,7 @@ class TaskViewModel : ViewModel() {
     private suspend fun fetchRunningTasks(context: Context) {
         _error.value = null
         try {
-            _response.value = RetrofitClient.getService(context).getRunningTasks()
+            _response.value = RetrofitClient.getService(context, getUrl()).getRunningTasks()
         } catch (e: HttpException) {
             if (e.code() == 401) {
                 _isUnauthorized.value = true
@@ -60,7 +64,7 @@ class TaskViewModel : ViewModel() {
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                RetrofitClient.getService(context).killTask(jobId)
+                RetrofitClient.getService(context, getUrl()).killTask(jobId)
                 fetchRunningTasks(context)
             } catch (e: HttpException) {
                 if (e.code() == 401) {

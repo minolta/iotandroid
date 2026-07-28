@@ -14,6 +14,9 @@ class SettingsManager(private val context: Context) {
     companion object {
         private val GROUPS_KEY = stringPreferencesKey("device_info_groups")
         private val ACTIVE_GROUP_ID_KEY = stringPreferencesKey("active_group_id")
+        private val SERVER_URL_KEY = stringPreferencesKey("server_url")
+        
+        const val DEFAULT_SERVER_URL = "http://192.168.88.5:888/"
         
         val DEFAULT_GROUPS = listOf(
             DeviceInfoGroup(
@@ -52,6 +55,10 @@ class SettingsManager(private val context: Context) {
         preferences[ACTIVE_GROUP_ID_KEY] ?: DEFAULT_GROUPS.firstOrNull()?.id
     }
 
+    val serverUrl: Flow<String> = context.dataStore.data.map { preferences ->
+        preferences[SERVER_URL_KEY] ?: DEFAULT_SERVER_URL
+    }
+
     suspend fun saveGroups(groups: List<DeviceInfoGroup>) {
         context.dataStore.edit { preferences ->
             preferences[GROUPS_KEY] = gson.toJson(groups)
@@ -61,6 +68,12 @@ class SettingsManager(private val context: Context) {
     suspend fun saveActiveGroupId(id: String) {
         context.dataStore.edit { preferences ->
             preferences[ACTIVE_GROUP_ID_KEY] = id
+        }
+    }
+
+    suspend fun saveServerUrl(url: String) {
+        context.dataStore.edit { preferences ->
+            preferences[SERVER_URL_KEY] = url
         }
     }
 }

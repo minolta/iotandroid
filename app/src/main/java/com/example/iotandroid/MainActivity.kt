@@ -34,6 +34,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.iotandroid.data.Device
 import com.example.iotandroid.data.SettingsManager
 import com.example.iotandroid.data.TokenManager
+import com.example.iotandroid.ui.ConfigScreen
+import com.example.iotandroid.ui.ConfigViewModel
 import com.example.iotandroid.ui.DeviceInfoScreen
 import com.example.iotandroid.ui.DeviceInfoViewModel
 import com.example.iotandroid.ui.DeviceViewModel
@@ -62,10 +64,11 @@ class MainActivity : ComponentActivity() {
                 val token by tokenManager.token.collectAsState(initial = null)
 
                 if (token == null) {
+                    val settingsManager = remember { SettingsManager(context) }
                     val loginViewModel: LoginViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return LoginViewModel(tokenManager) as T
+                                return LoginViewModel(tokenManager, settingsManager) as T
                             }
                         }
                     )
@@ -73,7 +76,15 @@ class MainActivity : ComponentActivity() {
                 } else {
                     val context = LocalContext.current
                     val settingsManager = remember { SettingsManager(context) }
-                    val deviceViewModel: DeviceViewModel = viewModel()
+                    
+                    val deviceViewModel: DeviceViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return DeviceViewModel(settingsManager) as T
+                            }
+                        }
+                    )
+                    
                     val deviceInfoViewModel: DeviceInfoViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -81,8 +92,31 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
-                    val jobViewModel: JobViewModel = viewModel()
-                    val taskViewModel: TaskViewModel = viewModel()
+                    
+                    val jobViewModel: JobViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return JobViewModel(settingsManager) as T
+                            }
+                        }
+                    )
+                    
+                    val taskViewModel: TaskViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return TaskViewModel(settingsManager) as T
+                            }
+                        }
+                    )
+                    
+                    val configViewModel: ConfigViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return ConfigViewModel(settingsManager) as T
+                            }
+                        }
+                    )
+
                     var currentScreen by remember { mutableStateOf<Screen>(Screen.Devices) }
                     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
                     val scope = rememberCoroutineScope()
@@ -177,6 +211,7 @@ class MainActivity : ComponentActivity() {
                                     Screen.EditJob -> {
                                         LaunchedEffect(Unit) {
                                             deviceViewModel.fetchDevices(context)
+                                            jobViewModel.fetchJobTypes(context)
                                         }
                                         EditJobScreen(
                                             viewModel = jobViewModel,
@@ -190,7 +225,17 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                     Screen.Tasks -> {
-                                        RunningTasksScreen(viewModel = taskViewModel)
+                                        RunningTasksScreen(
+                                            viewModel = taskViewModel,
+                                            onTaskClick = { jobId ->
+                                                jobViewModel.findAndEditJob(context, jobId) {
+                                                    currentScreen = Screen.EditJob
+                                                }
+                                            }
+                                        )
+                                    }
+                                    Screen.Configs -> {
+                                        ConfigScreen(viewModel = configViewModel)
                                     }
                                     else -> {
                                         PlaceholderScreen(currentScreen.title)

@@ -16,6 +16,7 @@ import com.example.iotandroid.data.Device
 import com.example.iotandroid.data.JobPort
 import com.example.iotandroid.data.JobPump
 import com.example.iotandroid.data.JobSensor
+import com.example.iotandroid.data.JobType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,19 +29,25 @@ fun EditJobScreen(
     val job = viewModel.editingJob.value ?: return
     val context = LocalContext.current
     val devices = deviceViewModel.devices.value
+    val jobTypes = viewModel.jobTypes.value
     val isLoading = viewModel.isLoading.value
     val error = viewModel.error.value
 
-    var name by remember { mutableStateOf(job.name ?: "") }
-    var description by remember { mutableStateOf(job.description ?: "") }
-    var enable by remember { mutableStateOf(job.enable ?: true) }
-    var enableLogs by remember { mutableStateOf(job.enable_logs ?: false) }
-    var runtime by remember { mutableStateOf(job.runtime?.toString() ?: "") }
-    var waittime by remember { mutableStateOf(job.waittime?.toString() ?: "") }
+    var name by remember(job.id) { mutableStateOf(job.name ?: "") }
+    var description by remember(job.id) { mutableStateOf(job.description ?: "") }
+    var jobTypeId by remember(job.id) { mutableStateOf(job.jobtype_id ?: job.jobtype?.id) }
+    var enable by remember(job.id) { mutableStateOf(job.enable ?: true) }
+    var enableLogs by remember(job.id) { mutableStateOf(job.enable_logs ?: false) }
+    var runtime by remember(job.id) { mutableStateOf(job.runtime?.toString() ?: "") }
+    var waittime by remember(job.id) { mutableStateOf(job.waittime?.toString() ?: "") }
+    var stimes by remember(job.id) { mutableStateOf(job.stimes ?: "") }
+    var etimes by remember(job.id) { mutableStateOf(job.etimes ?: "") }
+    var shumid by remember(job.id) { mutableStateOf(job.shumid ?: "") }
+    var ehumid by remember(job.id) { mutableStateOf(job.ehumid ?: "") }
 
-    var ports by remember { mutableStateOf(job.ports ?: emptyList()) }
-    var pumps by remember { mutableStateOf(job.pumps ?: emptyList()) }
-    var sensors by remember { mutableStateOf(job.sensors ?: emptyList()) }
+    var ports by remember(job.id) { mutableStateOf(job.ports ?: emptyList()) }
+    var pumps by remember(job.id) { mutableStateOf(job.pumps ?: emptyList()) }
+    var sensors by remember(job.id) { mutableStateOf(job.sensors ?: emptyList()) }
 
     Column(
         modifier = Modifier
@@ -55,6 +62,15 @@ fun EditJobScreen(
             value = name,
             onValueChange = { name = it },
             label = { Text("Name") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
+        JobTypeDropdown(
+            selectedId = jobTypeId,
+            selectedName = job.jobtype?.name,
+            jobTypes = jobTypes,
+            onSelect = { jobTypeId = it },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -89,6 +105,42 @@ fun EditJobScreen(
                 value = waittime,
                 onValueChange = { waittime = it },
                 label = { Text("Wait time (s)") },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = stimes,
+                onValueChange = { stimes = it },
+                label = { Text("Daily Start Time") },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("08:00") }
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            OutlinedTextField(
+                value = etimes,
+                onValueChange = { etimes = it },
+                label = { Text("Daily End Time") },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("18:00") }
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = shumid,
+                onValueChange = { shumid = it },
+                label = { Text("Start Humidity") },
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            OutlinedTextField(
+                value = ehumid,
+                onValueChange = { ehumid = it },
+                label = { Text("End Humidity") },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -173,10 +225,15 @@ fun EditJobScreen(
                     val updatedJob = job.copy(
                         name = name,
                         description = description,
+                        jobtype_id = jobTypeId,
                         enable = enable,
                         enable_logs = enableLogs,
                         runtime = runtime.toLongOrNull(),
                         waittime = waittime.toLongOrNull(),
+                        stimes = stimes.ifBlank { null },
+                        etimes = etimes.ifBlank { null },
+                        shumid = shumid.ifBlank { null },
+                        ehumid = ehumid.ifBlank { null },
                         ports = ports,
                         pumps = pumps,
                         sensors = sensors
@@ -266,6 +323,50 @@ fun JobSensorItem(sensor: JobSensor, devices: List<Device>, onUpdate: (JobSensor
                 OutlinedTextField(value = sensor.sensorType ?: "", onValueChange = { onUpdate(sensor.copy(sensorType = it)) }, label = { Text("Type") }, modifier = Modifier.weight(1f))
                 Spacer(modifier = Modifier.width(8.dp))
                 OutlinedTextField(value = sensor.readPath ?: "", onValueChange = { onUpdate(sensor.copy(readPath = it)) }, label = { Text("Path") }, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun JobTypeDropdown(
+    selectedId: Long?,
+    selectedName: String?,
+    jobTypes: List<JobType>,
+    onSelect: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedType = jobTypes.find { it.id == selectedId }
+    
+    val displayText = selectedType?.name ?: selectedName ?: "Select Job Type"
+    
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = displayText,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Job Type") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            jobTypes.forEach { type ->
+                DropdownMenuItem(
+                    text = { Text(type.name ?: "Type #${type.id}") },
+                    onClick = {
+                        onSelect(type.id)
+                        expanded = false
+                    }
+                )
             }
         }
     }
