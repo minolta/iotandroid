@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.iotandroid.data.Device
 import com.example.iotandroid.data.DeviceInfoGroup
+import com.example.iotandroid.data.IoCommand
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -190,6 +191,7 @@ fun DeviceInfoScreen(
         if (showBatchIo && activeGroup != null) {
             BatchIoDialog(
                 devices = devices.filter { activeGroup.deviceIds.contains(it.id) },
+                initialConfigs = viewModel.batchIoConfig.value,
                 onDismiss = { showBatchIo = false },
                 onRun = { commands ->
                     viewModel.batchDirectIo(context, commands)
@@ -204,13 +206,17 @@ fun DeviceInfoScreen(
 @Composable
 fun BatchIoDialog(
     devices: List<Device>,
+    initialConfigs: Map<Long, IoCommand>,
     onDismiss: () -> Unit,
     onRun: (List<IoCommand>) -> Unit
 ) {
     // State to hold per-device config
-    var deviceConfigs by remember { 
+    var deviceConfigs by remember(devices) { 
         mutableStateOf(
-            devices.associate { it.id to IoCommand(it.id, "D1", 1, 1000L) }
+            devices.associate { device -> 
+                val existing = initialConfigs[device.id]
+                device.id to (existing ?: IoCommand(device.id, "D1", 1, 1000L))
+            }
         ) 
     }
     var selectedDeviceIds by remember { mutableStateOf(emptySet<Long>()) }
@@ -303,7 +309,15 @@ fun QuickAddDeviceBar(
     selectedIds: Set<Long>,
     onAdd: (Long) -> Unit
 ) {
-    val availableDevices = allDevices.filter { !selectedIds.contains(it.id) }
+    var searchQuery by remember { mutableStateOf("") }
+    val availableDevices = remember(allDevices, selectedIds, searchQuery) {
+        allDevices.filter { 
+            !selectedIds.contains(it.id) && 
+            (it.name?.contains(searchQuery, ignoreCase = true) == true || 
+             it.ip?.contains(searchQuery, ignoreCase = true) == true ||
+             it.id.toString().contains(searchQuery))
+        }
+    }
     var selectedId by remember { mutableStateOf<Long?>(null) }
     var expanded by remember { mutableStateOf(false) }
 
@@ -319,12 +333,12 @@ fun QuickAddDeviceBar(
         ) {
             val selectedDevice = allDevices.find { it.id == selectedId }
             OutlinedTextField(
-                value = selectedDevice?.let { "${it.name ?: it.ip} (#${it.id})" } ?: "Quick Add Device...",
-                onValueChange = {},
-                readOnly = true,
+                value = if (expanded) searchQuery else (selectedDevice?.let { "${it.name ?: it.ip} (#${it.id})" } ?: ""),
+                onValueChange = { searchQuery = it },
+                label = { Text("Quick Add Device...") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                 colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth(),
                 textStyle = MaterialTheme.typography.bodySmall
             )
             ExposedDropdownMenu(
@@ -333,7 +347,7 @@ fun QuickAddDeviceBar(
             ) {
                 if (availableDevices.isEmpty()) {
                     DropdownMenuItem(
-                        text = { Text("No more devices available") },
+                        text = { Text(if (searchQuery.isEmpty()) "No more devices available" else "No matching devices") },
                         onClick = { expanded = false },
                         enabled = false
                     )
@@ -343,6 +357,7 @@ fun QuickAddDeviceBar(
                             text = { Text("${device.name ?: device.ip} (#${device.id})") },
                             onClick = {
                                 selectedId = device.id
+                                searchQuery = ""
                                 expanded = false
                             }
                         )
@@ -371,6 +386,15 @@ fun GroupManagementPanel(
 ) {
     var newGroupName by remember { mutableStateOf("") }
     var fieldsText by remember(group.id) { mutableStateOf(group.columnKeys.joinToString(", ")) }
+    var deviceSearchQuery by remember { mutableStateOf("") }
+
+    val filteredDevices = remember(allDevices, deviceSearchQuery) {
+        allDevices.filter {
+            it.name?.contains(deviceSearchQuery, ignoreCase = true) == true ||
+            it.ip?.contains(deviceSearchQuery, ignoreCase = true) == true ||
+            it.id.toString().contains(deviceSearchQuery)
+        }
+    }
 
     Column(modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp)) {
         // Linear Add Group Row
@@ -431,9 +455,19 @@ fun GroupManagementPanel(
                 Text("Delete Group")
             }
         }
+
+        OutlinedTextField(
+            value = deviceSearchQuery,
+            onValueChange = { deviceSearchQuery = it },
+            label = { Text("Search Devices to add/remove") },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            placeholder = { Text("Search by name, IP, or ID") },
+            singleLine = true,
+            trailingIcon = { if (deviceSearchQuery.isNotEmpty()) IconButton(onClick = { deviceSearchQuery = "" }) { Icon(Icons.Default.Delete, contentDescription = "Clear") } }
+        )
         
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp)) {
-            items(allDevices, key = { it.id }) { device ->
+            items(filteredDevices, key = { it.id }) { device ->
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { onToggleDevice(device.id) }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically

@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.iotandroid.data.Device
 import com.example.iotandroid.data.DeviceInfoGroup
+import com.example.iotandroid.data.IoCommand
 import com.example.iotandroid.data.SettingsManager
 import com.example.iotandroid.network.RetrofitClient
 import kotlinx.coroutines.Job
@@ -28,13 +29,6 @@ data class DeviceLiveState(
 data class DashboardState(
     val groups: List<DeviceInfoGroup> = emptyList(),
     val activeGroupId: String? = null
-)
-
-data class IoCommand(
-    val deviceId: Long,
-    val port: String,
-    val value: Int,
-    val delayMs: Long
 )
 
 class DeviceInfoViewModel(private val settingsManager: SettingsManager) : ViewModel() {
@@ -59,6 +53,9 @@ class DeviceInfoViewModel(private val settingsManager: SettingsManager) : ViewMo
     private val _message = mutableStateOf<String?>(null)
     val message: State<String?> = _message
 
+    private val _batchIoConfig = mutableStateOf<Map<Long, IoCommand>>(emptyMap())
+    val batchIoConfig: State<Map<Long, IoCommand>> = _batchIoConfig
+
     private suspend fun getUrl() = settingsManager.serverUrl.first()
 
     private var pollingJob: Job? = null
@@ -73,6 +70,8 @@ class DeviceInfoViewModel(private val settingsManager: SettingsManager) : ViewMo
                 savedGroups.firstOrNull()?.id
             }
             _dashboardState.value = DashboardState(savedGroups, initialActiveId)
+            
+            _batchIoConfig.value = settingsManager.batchIoConfig.first()
         }
     }
 
@@ -275,6 +274,13 @@ class DeviceInfoViewModel(private val settingsManager: SettingsManager) : ViewMo
                     }
                 }
                 _message.value = "Batch IO Complete"
+                
+                // Save these settings as defaults
+                val newConfig = _batchIoConfig.value.toMutableMap()
+                commands.forEach { newConfig[it.deviceId] = it }
+                _batchIoConfig.value = newConfig
+                settingsManager.saveBatchIoConfig(newConfig)
+                
             } catch (e: Exception) {
                 _message.value = "Batch IO Failed: ${e.message}"
             } finally {

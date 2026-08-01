@@ -15,6 +15,7 @@ class SettingsManager(private val context: Context) {
         private val GROUPS_KEY = stringPreferencesKey("device_info_groups")
         private val ACTIVE_GROUP_ID_KEY = stringPreferencesKey("active_group_id")
         private val SERVER_URL_KEY = stringPreferencesKey("server_url")
+        private val BATCH_IO_CONFIG_KEY = stringPreferencesKey("batch_io_config")
         
         const val DEFAULT_SERVER_URL = "http://192.168.88.5:888/"
         
@@ -59,6 +60,20 @@ class SettingsManager(private val context: Context) {
         preferences[SERVER_URL_KEY] ?: DEFAULT_SERVER_URL
     }
 
+    val batchIoConfig: Flow<Map<Long, IoCommand>> = context.dataStore.data.map { preferences ->
+        val json = preferences[BATCH_IO_CONFIG_KEY]
+        if (json == null) {
+            emptyMap()
+        } else {
+            try {
+                val type = object : TypeToken<Map<Long, IoCommand>>() {}.type
+                gson.fromJson<Map<Long, IoCommand>>(json, type) ?: emptyMap()
+            } catch (_: Exception) {
+                emptyMap()
+            }
+        }
+    }
+
     suspend fun saveGroups(groups: List<DeviceInfoGroup>) {
         context.dataStore.edit { preferences ->
             preferences[GROUPS_KEY] = gson.toJson(groups)
@@ -74,6 +89,12 @@ class SettingsManager(private val context: Context) {
     suspend fun saveServerUrl(url: String) {
         context.dataStore.edit { preferences ->
             preferences[SERVER_URL_KEY] = url
+        }
+    }
+
+    suspend fun saveBatchIoConfig(configs: Map<Long, IoCommand>) {
+        context.dataStore.edit { preferences ->
+            preferences[BATCH_IO_CONFIG_KEY] = gson.toJson(configs)
         }
     }
 }
